@@ -126,6 +126,7 @@ export default function ContactMe() {
               </div>
               <input
                 type="text"
+                suppressHydrationWarning
                 className="outline-none bg-gray-700/10 text-[11px] lg:text-sm w-full lg:w-[85%] border-b-2 p-2 border-red-800 rounded-md h-10"
                 name="name"
                 placeholder="Enter name"
@@ -140,6 +141,7 @@ export default function ContactMe() {
               </div>
               <input
                 type="text"
+                suppressHydrationWarning
                 className="outline-none bg-gray-700/10 text-[11px] lg:text-sm w-full lg:w-[85%] border-b-2 p-2 border-red-800 rounded-md h-10"
                 name="email"
                 placeholder="Enter email"
@@ -166,6 +168,7 @@ export default function ContactMe() {
             <div className="flex flex-col group items-center mt-5 lg:mt-10 mr-2 w-fit ml-auto hover:drop-shadow-[0_0_10px_rgb(250_10_10_/.2)]">
               <button
                 type="submit"
+                suppressHydrationWarning
                 className="border-1 text-[11px] lg:base bg-red-950/40 group-hover:bg-red-900/30 cursor-pointer duration-200 border-red-800/70 rounded-md h-9 lg:h-11 w-fit px-3 md:px-5"
               >
                 {"Send Message"}

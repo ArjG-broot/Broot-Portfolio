@@ -27,7 +27,17 @@ export default function Home() {
       gsap.fromTo(
         mainRef.current,
         { y: "100%", opacity: 0 },
-        { y: "0%", opacity: 1, duration: 1, ease: "circ.out" }
+        {
+          y: "0%",
+          opacity: 1,
+          duration: 1,
+          ease: "circ.out",
+          onComplete: () => {
+            if (mainRef.current) {
+              gsap.set(mainRef.current, { clearProps: "transform" });
+            }
+          },
+        },
       );
     }, 3 * 1000);
 
@@ -47,7 +57,7 @@ export default function Home() {
       <div ref={mainRef} className="w-full flex flex-col z-120 relative ">
         <Header />
         <Hero />
-        <Labels />
+        {/* <Labels /> */}
         <MyProjects />
         <MySkills />
         <AboutMe />
