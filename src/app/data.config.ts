@@ -12,20 +12,18 @@ export const ProjectData = [
       "bg-[rgb(10_10_12_/.5)] drop-shadow-[0_0_15px_rgb(190_190_250_/0.1)] group-hover:drop-shadow-[0_0_15px_rgb(190_190_250_/0.5)] border-white/30",
     border: "border-gray-400",
     link: "https://chess.arjbroot.com/",
-  },
-  {
-    projectName: "Broot-Todo",
-    name: "todo",
-    title: "Broot-Todo : A Task-Manager + AI Project Generator",
-    brief:
-      "A task manager with sections, filters, and status tracking — plus an AI tool that suggests new project ideas based on your tasks. Built with Next.js, MongoDB, Zustand, and JWT Auth.",
-    blurColor: "bg-indigo-900/10",
-    labelColor: "bg-indigo-800/20",
-    dropShadow: "drop-shadow-gray-800/30",
-    buttonColor:
-      "bg-slate-950 drop-shadow-[0_0_15px_rgb(20_20_250_/0.2)] group-hover:drop-shadow-[0_0_15px_rgb(20_20_250_/0.5)] border-indigo-950",
-    border: "border-indigo-800/80",
-    link: "https://todo.arjbroot.com/",
+    keywords: [
+      "WebSockets",
+      "Real-time Multiplayer",
+      "ELO Ranking",
+      "Google OAuth",
+    ],
+    showcaseAccent: {
+      categoryClass: "text-zinc-300",
+      ctaBgClass: "bg-zinc-300",
+      ctaTextClass: "text-zinc-900",
+      ctaHoverGlow: "rgb(212 212 216 / 0.7)",
+    },
   },
   {
     projectName: "Broot-Portfolio",
@@ -40,6 +38,44 @@ export const ProjectData = [
       "bg-[rgb(28_8_8)] drop-shadow-[0_0_15px_rgb(250_20_20_/0.2)] group-hover:drop-shadow-[0_0_15px_rgb(250_20_20_/0.5)]  border-red-900/80 ",
     border: "border-red-800/80",
     link: "https://arjbroot.com/",
+    keywords: [
+      "RAG Pipeline",
+      "Semantic Search",
+      "Vector Embeddings",
+      "Gemini",
+    ],
+    showcaseAccent: {
+      categoryClass: "text-red-500",
+      ctaBgClass: "bg-red-700",
+      ctaTextClass: "text-white",
+      ctaHoverGlow: "rgb(239 68 68 / 0.7)",
+    },
+  },
+  {
+    projectName: "Broot-Todo",
+    name: "todo",
+    title: "Broot-Todo : A Task-Manager + AI Project Generator",
+    brief:
+      "A task manager with sections, filters, and status tracking — plus an AI tool that suggests new project ideas based on your tasks. Built with Next.js, MongoDB, Zustand, and JWT Auth.",
+    blurColor: "bg-indigo-900/10",
+    labelColor: "bg-indigo-800/20",
+    dropShadow: "drop-shadow-gray-800/30",
+    buttonColor:
+      "bg-slate-950 drop-shadow-[0_0_15px_rgb(20_20_250_/0.2)] group-hover:drop-shadow-[0_0_15px_rgb(20_20_250_/0.5)] border-indigo-950",
+    border: "border-indigo-800/80",
+    link: "https://todo.arjbroot.com/",
+    keywords: [
+      "AI Task Creation",
+      "Natural Language",
+      "Gemini",
+      "CRUD",
+    ],
+    showcaseAccent: {
+      categoryClass: "text-blue-700",
+      ctaBgClass: "bg-indigo-800",
+      ctaTextClass: "text-white",
+      ctaHoverGlow: "rgb(19 68 196 / 0.7)",
+    },
   },
 ];
 

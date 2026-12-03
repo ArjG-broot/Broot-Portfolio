@@ -1,69 +1,47 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import AboutMe from "./landing-components/aboutMe";
+import { useState } from "react";
 import ContactMe from "./landing-components/contactMe";
 import Footer from "./landing-components/footer";
 import Header from "./landing-components/hader";
 import Hero from "./landing-components/hero";
 import Labels from "./landing-components/lables";
+import MyExperience from "./landing-components/MyExperience";
 import MyProjects from "./landing-components/MyProjects";
+import AboutMe from "./landing-components/aboutMe";
 import MySkills from "./landing-components/mySkills";
 import Loader from "./landing-components/Loader";
-import gsap from "gsap";
+import ScrollToTop from "./landing-components/scroll-to-top";
+import {
+  dispatchSiteIntroStart,
+  SITE_INTRO_CONFIG,
+} from "./landing-components/site-intro";
 
 export default function Home() {
-  const mainRef = useRef(null);
-  const loaderRef = useRef(null);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      gsap.to(loaderRef.current, {
-        y: "-100%",
-        duration: 1.2,
-        ease: "circ.out",
-        onComplete: () => setLoading(false),
-      });
-      gsap.fromTo(
-        mainRef.current,
-        { y: "100%", opacity: 0 },
-        {
-          y: "0%",
-          opacity: 1,
-          duration: 1,
-          ease: "circ.out",
-          onComplete: () => {
-            if (mainRef.current) {
-              gsap.set(mainRef.current, { clearProps: "transform" });
-            }
-          },
-        },
-      );
-    }, 3 * 1000);
-
-    return () => clearTimeout(timer);
-  }, []);
 
   return (
     <div className={`${loading ? "h-screen overflow-y-hidden" : ""} w-screen`}>
-      {loading && (
-        <div
-          ref={loaderRef}
-          className=" bg-[#0b0b0b] h-screen w-screen flex items-center justify-center top-0 left-0 fixed z-200 "
-        >
-          <Loader />
-        </div>
-      )}
-      <div ref={mainRef} className="w-full flex flex-col z-120 relative ">
+      {loading ? (
+        <Loader
+          onExitComplete={() => {
+            setLoading(false);
+            window.setTimeout(() => {
+              dispatchSiteIntroStart();
+            }, SITE_INTRO_CONFIG.START_DELAY_AFTER_COLUMNS * 1000);
+          }}
+        />
+      ) : null}
+      <div className="relative z-[120] flex w-full flex-col">
         <Header />
         <Hero />
         {/* <Labels /> */}
+        <MyExperience />
         <MyProjects />
-        <MySkills />
         <AboutMe />
         <ContactMe />
         <Footer />
       </div>
+      <ScrollToTop />
     </div>
   );
 }

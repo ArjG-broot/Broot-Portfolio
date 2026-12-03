@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b0b0b;
+  --background: #0f0f0f;
   --foreground: #ffffff;
   --section-bg: var(--background);
 }

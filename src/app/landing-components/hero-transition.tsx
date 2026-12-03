@@ -28,18 +28,25 @@ export const COLUMN_SCROLL_CONFIG = [
   { start: 0.2, duration: 0.8 },
 ] as const;
 
+/** `hero` — full-viewport scroll while section top is pinned; `section-exit` — band at section bottom. */
+export type SectionTransitionPlacement = "hero" | "section-exit";
+
 type HeroTransitionProps = {
-  heroRef: RefObject<HTMLElement | null>;
+  sectionRef: RefObject<HTMLElement | null>;
+  placement?: SectionTransitionPlacement;
 };
 
-export default function HeroTransition({ heroRef }: HeroTransitionProps) {
+export default function HeroTransition({
+  sectionRef,
+  placement = "hero",
+}: HeroTransitionProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const columnRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    const hero = heroRef.current;
+    const section = sectionRef.current;
     const root = rootRef.current;
-    if (!hero || !root) return;
+    if (!section || !root) return;
 
     const columns = columnRefs.current.filter(
       (el): el is HTMLDivElement => el !== null,
@@ -59,10 +66,13 @@ export default function HeroTransition({ heroRef }: HeroTransitionProps) {
 
       if (reduced) return;
 
+      const scrollStart =
+        placement === "hero" ? "top top" : "bottom bottom";
+
       const tl = gsap.timeline({
         scrollTrigger: {
-          trigger: hero,
-          start: "top top",
+          trigger: section,
+          start: scrollStart,
           end: () => "+=" + window.innerHeight * SCROLL_MULTIPLIER,
           scrub: 1,
           invalidateOnRefresh: true,
@@ -88,14 +98,15 @@ export default function HeroTransition({ heroRef }: HeroTransitionProps) {
       window.removeEventListener("load", refresh);
       ctx.revert();
     };
-  }, [heroRef]);
+  }, [sectionRef, placement]);
+
+  const rootClassName =
+    placement === "hero"
+      ? "pointer-events-none absolute inset-0 z-40 h-full w-full overflow-hidden"
+      : "pointer-events-none absolute bottom-0 left-0 z-40 h-[100vh] w-full overflow-hidden";
 
   return (
-    <div
-      ref={rootRef}
-      className="pointer-events-none absolute inset-0 z-40 h-full w-full overflow-hidden"
-      aria-hidden
-    >
+    <div ref={rootRef} className={rootClassName} aria-hidden>
       {COLUMN_SCROLL_CONFIG.map((_, index) => {
         const isLast = index === COLUMN_SCROLL_CONFIG.length - 1;
         return (

@@ -1,8 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
+import { useRef } from "react";
 
 export default function Header() {
   const router = useRouter();
@@ -19,25 +18,15 @@ export default function Header() {
     }
   };
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({
-        defaults: { ease: "circ.out", duration: 0.8 },
-      });
-
-      tl.from(logoRef.current, { y: -50, opacity: 0, duration: 1.5, delay: 5.5 });
-
-      tl.from(
-        buttonsRef.current,
-        { y: -20, opacity: 0, stagger: 0.3, delay: 2 },
-        "-=0.4",
-      );
-    });
-
-    return () => {
-      ctx.revert();
-    };
-  }, []);
+  const scrollToSection = (sectionId: string) => {
+    if (window.location.pathname === "/") {
+      document
+        .getElementById(sectionId)
+        ?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    router.push(`/#${sectionId}`);
+  };
 
   return (
     <div className="h-15 md:h-20 lg:h-24 w-full absolute p-2 overflow-x-clip z-100">
@@ -46,7 +35,7 @@ export default function Header() {
           {/* Logo */}
           <div
             ref={logoRef}
-            className="z-100 flex w-fit shrink-0 flex-col justify-center"
+            className="header-logo z-100 flex w-fit shrink-0 flex-col justify-center"
           >
             <div className="drop-shadow-[0_0_18px_rgb(220_220_250_/0.3)] h-fit w-full self-center">
               <div
@@ -67,8 +56,8 @@ export default function Header() {
               ref={addToRefs}
               type="button"
               suppressHydrationWarning
-              onClick={() => router.push("/MyProjects")}
-              className="cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white"
+              onClick={() => scrollToSection("projects")}
+              className="header-nav-btn cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white uppercase"
             >
               Projects
             </button>
@@ -76,27 +65,28 @@ export default function Header() {
               ref={addToRefs}
               type="button"
               suppressHydrationWarning
-              onClick={() => router.push("/AboutMe")}
-              className="cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white"
+              onClick={() => scrollToSection("about")}
+              className="header-nav-btn cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white uppercase"
             >
-              About
+              About me
             </button>
             <button
               ref={addToRefs}
               type="button"
               suppressHydrationWarning
-              onClick={() => {
-                if (window.location.pathname === "/") {
-                  document
-                    .getElementById("contact")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                  return;
-                }
-                router.push("/#contact");
-              }}
-              className="cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white"
+              onClick={() => scrollToSection("contact")}
+              className="header-nav-btn cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white uppercase "
             >
-              Contacts
+              Contact me
+            </button>
+            <button
+              ref={addToRefs}
+              type="button"
+              suppressHydrationWarning
+              onClick={() => scrollToSection("experience")}
+              className="header-nav-btn cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white uppercase"
+            >
+              Experience
             </button>
           </nav>
         </div>

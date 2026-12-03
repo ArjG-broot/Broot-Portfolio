@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import gsap from "gsap";
+import Image from "next/image";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { LuSend, LuFileText } from "react-icons/lu";
 
 /*
@@ -30,6 +30,8 @@ type SlantFaceProps = {
   label: string;
   bgClass: string;
   textClass: string;
+  /** Shorter slant for dense rows (e.g. project card CTAs). */
+  size?: "default" | "compact" | "compact-sm";
 };
 
 export function SlantFace({
@@ -38,25 +40,60 @@ export function SlantFace({
   label,
   bgClass,
   textClass,
+  size = "default",
 }: SlantFaceProps) {
   const isLeft = side === "left";
+  const compactSm = size === "compact-sm";
+  const compact = size === "compact" || compactSm;
   return (
     <span
       style={isLeft ? leftClip : rightClip}
-      className={`relative flex h-10 items-center transition-transform duration-200 active:scale-95 md:h-12 lg:h-[3.35rem] ${
-        isLeft ? "pl-4 pr-5 md:pl-5 md:pr-7 lg:pr-8" : "pl-5 pr-4 md:pl-7 md:pr-5 lg:pl-8"
+      className={`relative flex items-center transition-transform duration-200 active:scale-95 ${
+        compactSm
+          ? `h-9 md:h-10 ${
+              isLeft
+                ? "pl-3 pr-3.5 md:pl-3.5 md:pr-4"
+                : "pl-3.5 pr-3 md:pl-4 md:pr-3.5"
+            }`
+          : compact
+            ? `h-10 md:h-11 ${
+                isLeft
+                  ? "pl-3.5 pr-4 md:pl-4 md:pr-5"
+                  : "pl-4 pr-3.5 md:pl-5 md:pr-4"
+              }`
+            : `h-10 md:h-12 lg:h-[3.35rem] ${
+              isLeft
+                ? "pl-4 pr-5 md:pl-5 md:pr-7 lg:pr-8"
+                : "pl-5 pr-4 md:pl-7 md:pr-5 lg:pl-8"
+            }`
       }`}
     >
       {/* Skewed rounded background (extends past the clipped outer edge) */}
       <span
         aria-hidden="true"
         className={`absolute inset-y-0 -skew-x-12 rounded-lg ${
-          isLeft ? "-left-4 right-0" : "left-0 -right-4"
+          isLeft
+            ? compact
+              ? compactSm
+                ? "-left-2.5 right-0"
+                : "-left-3 right-0"
+              : "-left-4 right-0"
+            : compact
+              ? compactSm
+                ? "left-0 -right-2.5"
+                : "left-0 -right-3"
+              : "left-0 -right-4"
         } ${bgClass}`}
       />
       {/* Icon + text together, same color */}
       <span
-        className={`relative z-10 flex items-center gap-2 font-mono font-bold uppercase tracking-wide whitespace-nowrap text-xs md:text-sm ${textClass}`}
+        className={`relative z-10 flex items-center gap-1.5 font-mono font-bold uppercase tracking-wide whitespace-nowrap md:gap-2 ${
+          compactSm
+            ? "text-[10.5px] md:text-[11px]"
+            : compact
+              ? "text-[11px] md:text-xs"
+              : "text-xs md:text-sm"
+        } ${textClass}`}
       >
         {icon ? (
           <span className="transition-transform duration-200 group-hover:translate-x-0.5">
@@ -139,46 +176,50 @@ export default function Buttons() {
     }
   };
 
-  useEffect(() => {
-    if (buttonsRef.current.length > 0) {
-      gsap.fromTo(
-        buttonsRef.current,
-        { y: 30, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 1.2,
-          delay: 6.5,
-          stagger: -0.3,
-          ease: "circ.out",
-        },
-      );
-    }
-  }, []);
-
   /* gap-1.5 = the width of the diagonal strip between the two buttons. */
   return (
-    <div className="h-full w-fit flex items-center justify-center gap-2 md:justify-end md:gap-2.5 mt-5">
+    <div className="relative mt-5 flex h-full w-fit items-center justify-center gap-2 md:justify-end md:gap-2.5">
+      <div className="pointer-events-none absolute bottom-full left-1/2 z-20 -translate-x-1/2 translate-y-3">
+        <div className="hero-cta-peek opacity-0">
+          <Image
+            src="/media/hero-cta-peek.png"
+            alt=""
+            width={320}
+            height={260}
+            priority
+            aria-hidden
+            className="h-[4.5rem] w-auto object-contain object-bottom md:h-[5.25rem] lg:h-24"
+          />
+        </div>
+      </div>
+
       {/* View Resume */}
-      <div ref={addToRefs}>
-        <a
-          href="/ArjitGupta_Resume.pdf"
-          download="ArjitGupta_Resume.pdf"
-          rel="noopener noreferrer"
+      <div ref={addToRefs} className="hero-cta relative z-30">
+        <button
+          type="button"
+          onClick={() =>
+            window.open("/Resume", "_blank", "noopener,noreferrer")
+          }
           className="group block cursor-pointer duration-200 hover:drop-shadow-[0_0_18px_rgb(228_228_231_/0.4)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-200"
         >
           <SlantFace
             side="left"
-            icon={<LuFileText className="size-4 md:size-[1.125rem]" strokeWidth={2.25} aria-hidden="true" />}
+            icon={
+              <LuFileText
+                className="size-4 md:size-[1.125rem]"
+                strokeWidth={2.25}
+                aria-hidden
+              />
+            }
             label="View resume"
             bgClass="bg-zinc-300/90"
             textClass="text-zinc-900"
           />
-        </a>
+        </button>
       </div>
 
       {/* Let's Connect */}
-      <div ref={addToRefs}>
+      <div ref={addToRefs} className="hero-cta relative z-30">
         <button
           type="button"
           suppressHydrationWarning
@@ -191,7 +232,13 @@ export default function Buttons() {
         >
           <SlantFace
             side="right"
-            icon={<LuSend className="size-4 md:size-[1.125rem]" strokeWidth={2.25} aria-hidden="true" />}
+            icon={
+              <LuSend
+                className="size-4 md:size-[1.125rem]"
+                strokeWidth={2.25}
+                aria-hidden
+              />
+            }
             label="Let's connect"
             bgClass="bg-red-800"
             textClass="text-zinc-200"

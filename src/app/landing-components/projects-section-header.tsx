@@ -10,12 +10,9 @@ import { SlantFace } from "./hero_action";
 gsap.registerPlugin(ScrollTrigger);
 
 /** Edit headline copy here (max ~2 lines when rendered). */
-export const PROJECTS_HEADLINE_LINES = [
-  "Work That Speaks",
-  "Louder",
-] as const;
+export const PROJECTS_HEADLINE_LINES = ["Work That Speaks", "Louder"] as const;
 
-export const PROJECTS_SECTION_LABEL = "OUR PROJECTS";
+export const PROJECTS_SECTION_LABEL = "MY PROJECTS";
 export const PROJECTS_HANDLE = "@BROOTBULL";
 
 /** ScrollTrigger start for the header entrance timeline. */
@@ -40,7 +37,12 @@ export default function ProjectsSectionHeader() {
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || !dividerRef.current || !metaRef.current || !headlineRef.current) {
+    if (
+      !root ||
+      !dividerRef.current ||
+      !metaRef.current ||
+      !headlineRef.current
+    ) {
       return;
     }
 
@@ -48,7 +50,9 @@ export default function ProjectsSectionHeader() {
     const lineInners = headlineRef.current.querySelectorAll(
       "[data-anim-headline-line]",
     );
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
 
     const ctx = gsap.context(() => {
       if (reduced) {
@@ -129,7 +133,7 @@ export default function ProjectsSectionHeader() {
   }, []);
 
   return (
-    <header ref={rootRef} className="mb-10 w-full md:mb-14">
+    <header ref={rootRef} className="mb-10 w-full">
       <div
         ref={dividerRef}
         className="h-px w-full origin-center scale-x-0 bg-white/[0.12]"
