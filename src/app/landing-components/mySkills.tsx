@@ -32,10 +32,12 @@ import { FaAws, FaJava } from "react-icons/fa6";
 import { IoInfinite } from "react-icons/io5";
 import { TbBrandFramerMotion } from "react-icons/tb";
 import { DiPhotoshop } from "react-icons/di";
+import HeroTransition from "./hero-transition";
 
 gsap.registerPlugin(ScrollTrigger);
 
 export default function MySkills() {
+  const sectionRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLDivElement>(null);
   const borderRef = useRef<HTMLDivElement>(null);
   const skillsBoxRef = useRef<HTMLDivElement>(null);
@@ -212,7 +214,7 @@ export default function MySkills() {
     ));
 
   return (
-    <div className="h-fit w-full relative pb-20">
+    <div ref={sectionRef} className="relative h-fit w-full pb-20">
       <div className="flex flex-col text-xs h-full w-full px-5">
         {/* Animated Heading */}
         <div className="relative w-full lg:w-[50%] my-2">
@@ -306,6 +308,7 @@ export default function MySkills() {
           ))}
         </div>
       </div>
+      <HeroTransition sectionRef={sectionRef} placement="section-exit" />
     </div>
   );
 }

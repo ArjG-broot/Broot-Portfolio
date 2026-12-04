@@ -20,7 +20,6 @@ export default function Projects() {
       const leftImg = projectEl.querySelector(".left-img");
       const rightImg = projectEl.querySelector(".right-img");
       const projectName = projectEl.querySelector(".projectName");
-      const titleBox = projectEl.querySelector(".titleBox");
       const briefBox = projectEl.querySelector(".briefBox");
 
       const tl = gsap.timeline({
@@ -135,6 +134,8 @@ export default function Projects() {
                       : project.title}
                   </div>
                   <button
+                    type="button"
+                    suppressHydrationWarning
                     onClick={() =>
                       router.push("/project/" + project.projectName)
                     }
@@ -159,6 +160,8 @@ export default function Projects() {
                   <div className="w-full h-fit flex flex-row gap-2">
                     <div className="ml-auto flex flex-col group items-center ">
                       <button
+                        type="button"
+                        suppressHydrationWarning
                         onClick={() =>
                           window.open(
                             `https://github.com/BROOTBULL/${project.projectName}`,
@@ -173,6 +176,8 @@ export default function Projects() {
                     </div>
                     <div className="flex flex-col items-center group">
                       <button
+                        type="button"
+                        suppressHydrationWarning
                         onClick={() => window.open(`${project.link}`, "_blank")}
                         className={`text-[10px] lg:text-xs p-2 rounded-sm ${project.buttonColor} cursor-pointer border-1 text-gray-300 group-hover:text-white duration-200`}
                       >

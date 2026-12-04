@@ -1,8 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
+import { useRef } from "react";
 
 export default function Header() {
   const router = useRouter();
@@ -19,43 +18,95 @@ export default function Header() {
     }
   };
 
-  useEffect(() => {
-    const tl = gsap.timeline({
-      defaults: { ease: "circ.out", duration: 0.8 },
-    });
-
-    // Animate logo
-    tl.from(logoRef.current, { y: -50, opacity: 0, duration: 1.5, delay: 5.5 });
-
-    // Animate nav buttons one by one
-    tl.from(
-      buttonsRef.current,
-      { y: -20, opacity: 0, stagger: 0.3 ,delay:2},
-      "-=0.4" // overlap with logo animation
-    );
-  }, []);
+  const scrollToSection = (sectionId: string) => {
+    if (window.location.pathname === "/") {
+      document
+        .getElementById(sectionId)
+        ?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    router.push(`/#${sectionId}`);
+  };
 
   return (
-    <div className="h-15 md:h-30 w-full absolute p-2 overflow-x-clip z-100">
-      <div className="flex flex-row h-full lg:px-10 justify-between items-center">
-        {/* Logo */}
-        <div
-          ref={logoRef}
-          className="w-full h-fit z-100 flex flex-col justify-between items-center"
-        >
-          <div className="drop-shadow-[0_0_18px_rgb(220_220_250_/0.3)] h-fit w-full self-center">
-            <div
-              className="md:h-16 md:w-12 h-11 w-9 bg-gradient-to-b from-white to-gray-400/90 mask"
-              style={{
-                WebkitMaskImage: "url('/media/BrootW.png')",
-                maskImage: "url('/media/BrootW.png')",
-              }}
-            />
+    <div className="h-15 md:h-20 lg:h-24 w-full absolute p-2 overflow-x-clip z-100">
+      <div className="relative mt-4 flex h-full w-full items-center justify-between gap-3 px-3 lg:px-10">
+        <div className="flex min-w-0 items-center gap-16 md:gap-24 lg:gap-36">
+          {/* Logo */}
+          <div
+            ref={logoRef}
+            className="header-logo z-100 flex w-fit shrink-0 flex-col justify-center"
+          >
+            <div className="drop-shadow-[0_0_18px_rgb(220_220_250_/0.3)] h-fit w-full self-center">
+              <div
+                className="md:h-16 md:w-12 h-11 w-9 bg-gradient-to-b from-white to-gray-400/90 mask"
+                style={{
+                  WebkitMaskImage: "url('/media/BrootW.png')",
+                  maskImage: "url('/media/BrootW.png')",
+                }}
+              />
+            </div>
           </div>
+
+          <nav
+            aria-label="Primary"
+            className="z-100 flex min-w-0 flex-row items-center gap-5 uppercase tracking-[0.14em] play-regular text-[10px] sm:text-[11px] md:gap-7 md:text-xs lg:gap-9"
+          >
+            <button
+              ref={addToRefs}
+              type="button"
+              suppressHydrationWarning
+              onClick={() => scrollToSection("projects")}
+              className="header-nav-btn cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white uppercase"
+            >
+              Projects
+            </button>
+            <button
+              ref={addToRefs}
+              type="button"
+              suppressHydrationWarning
+              onClick={() => scrollToSection("about")}
+              className="header-nav-btn cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white uppercase"
+            >
+              About me
+            </button>
+            <button
+              ref={addToRefs}
+              type="button"
+              suppressHydrationWarning
+              onClick={() => scrollToSection("contact")}
+              className="header-nav-btn cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white uppercase "
+            >
+              Contact me
+            </button>
+            <button
+              ref={addToRefs}
+              type="button"
+              suppressHydrationWarning
+              onClick={() => scrollToSection("experience")}
+              className="header-nav-btn cursor-pointer font-bold text-zinc-100 transition-colors hover:text-white uppercase"
+            >
+              Experience
+            </button>
+          </nav>
         </div>
 
+        <p
+          className="z-100 hidden shrink-0 items-center gap-2.5 rounded-full border border-zinc-600/40 bg-zinc-900/80 px-3 py-1.5 text-[10px] font-medium leading-snug text-zinc-300 md:inline-flex md:px-4 md:py-2 md:text-[11px] lg:text-xs"
+          aria-label="Availability"
+        >
+          <span
+            className="relative flex size-2.5 shrink-0 items-center justify-center md:size-3"
+            aria-hidden="true"
+          >
+            <span className="absolute size-full rounded-full border border-green-500/80 animate-availability-ring" />
+            <span className="relative size-1.5 rounded-full bg-green-500 ring-2 ring-green-500/35 md:size-2 md:ring-green-400/40" />
+          </span>
+          Available for Full-time Developer Roles · Open to Remote
+        </p>
+
         {/* Nav Buttons */}
-        <div className="hidden md:flex self-center play-regular flex-row gap-5 lg:gap-8 mr-5 mt-2">
+        {/* <div className="hidden md:flex self-center play-regular flex-row gap-5 lg:gap-8 mr-5 mt-2">
           <button
             ref={addToRefs}
             className="flex flex-col select-none cursor-pointer hover:drop-shadow-[0_0_10px_rgb(220_0_0_/.6)] group text-left"
@@ -122,7 +173,7 @@ export default function Header() {
               {"Arjit0228@gmail.com"}
             </div>
           </button>
-        </div>
+        </div> */}
       </div>
     </div>
   );

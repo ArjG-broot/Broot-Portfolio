@@ -21,10 +21,10 @@ export default function Buttons() {
           y: 0,
           opacity: 1,
           duration: 1.2,
-          delay:6.5,
+          delay: 6.5,
           stagger: -0.3,
           ease: "circ.out",
-        }
+        },
       );
     }
   }, []);

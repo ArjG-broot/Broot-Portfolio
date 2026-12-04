@@ -125,6 +125,7 @@ export default function Chatbot() {
       <button
         ref={launcherRef}
         type="button"
+        suppressHydrationWarning
         aria-label="Open chat"
         aria-expanded={false}
         aria-controls="portfolio-chat"
@@ -150,6 +151,7 @@ export default function Chatbot() {
         </h2>
         <button
           type="button"
+          suppressHydrationWarning
           aria-label="Close chat"
           onClick={() => setOpen(false)}
           className="cursor-pointer rounded-md border border-red-800/70 px-2 py-1 text-[11px] text-gray-300 hover:bg-red-950/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400"
@@ -210,6 +212,7 @@ export default function Chatbot() {
         <TextareaAutosize
           id="portfolio-chat-input"
           ref={inputRef}
+          suppressHydrationWarning
           value={draft}
           maxLength={MAX_CONTENT_LENGTH}
           minRows={1}
@@ -227,6 +230,7 @@ export default function Chatbot() {
         />
         <button
           type="submit"
+          suppressHydrationWarning
           disabled={loading || draft.trim().length === 0}
           className="h-10 shrink-0 cursor-pointer rounded-md border border-red-800/70 bg-red-950/40 px-3 text-[11px] hover:bg-red-900/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 disabled:cursor-not-allowed disabled:opacity-50"
         >
