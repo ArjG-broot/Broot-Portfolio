@@ -408,7 +408,7 @@ export default function ProjectShowcase({
         >
           {centerPeekImage ? (
             <div
-              className="pointer-events-none absolute left-[95%] -top-22 -translate-y-[46%] sm:left-[65%] md:-translate-y-[50%]"
+              className="pointer-events-none absolute left-[45%] -top-22 -translate-y-[46%] sm:left-[65%] md:-translate-y-[50%]"
               aria-hidden
             >
               <div className="showcase-center-peek opacity-0">
@@ -747,12 +747,9 @@ export function ProjectShowcaseList({
 }) {
   return (
     <div className={`flex w-full flex-col ${className}`}>
-      {ProjectData.map((project, index) => (
+      {ProjectData.map((project) => (
         <ProjectShowcase
           key={project.projectName}
-          centerPeekImage={
-            index === 0 ? "/media/showcase-chess-peek.png" : undefined
-          }
           {...mapProjectToShowcaseProps(project)}
         />
       ))}

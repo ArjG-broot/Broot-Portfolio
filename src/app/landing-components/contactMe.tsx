@@ -92,21 +92,29 @@ export default function ContactMe() {
         scaleX: 0,
         transformOrigin: "center center",
       });
-      gsap.set(metaItems, { opacity: 0, y: 12 });
-      gsap.set(headerCopy, {
-        opacity: 0,
-        y: 25,
-        filter: "blur(6px)",
-      });
-      gsap.set(leftItems, {
-        opacity: 0,
-        y: 25,
-        filter: "blur(6px)",
-      });
-      gsap.set(formItems, {
-        opacity: 0,
-        y: 20,
-      });
+      if (metaItems?.length) {
+        gsap.set(metaItems, { opacity: 0, y: 12 });
+      }
+      if (headerCopy?.length) {
+        gsap.set(headerCopy, {
+          opacity: 0,
+          y: 25,
+          filter: "blur(6px)",
+        });
+      }
+      if (leftItems?.length) {
+        gsap.set(leftItems, {
+          opacity: 0,
+          y: 25,
+          filter: "blur(6px)",
+        });
+      }
+      if (formItems?.length) {
+        gsap.set(formItems, {
+          opacity: 0,
+          y: 20,
+        });
+      }
       if (bot) {
         gsap.set(bot, {
           opacity: 0,

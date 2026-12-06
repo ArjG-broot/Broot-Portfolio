@@ -171,9 +171,14 @@ function mentionsPortfolioTopic(normalized: string): boolean {
   return PORTFOLIO_TOPIC_PATTERNS.some((pattern) => pattern.test(normalized));
 }
 
-function pickRandom<T>(items: readonly T[]): T {
-  const index = Math.floor(Math.random() * items.length);
-  return items[index];
+function pickRandom<T>(items: readonly T[], exclude?: T): T {
+  const pool =
+    exclude !== undefined && items.length > 1
+      ? items.filter((item) => item !== exclude)
+      : items;
+  const source = pool.length > 0 ? pool : items;
+  const index = Math.floor(Math.random() * source.length);
+  return source[index];
 }
 
 function greetingSubtype(
@@ -188,23 +193,26 @@ function greetingSubtype(
 
   if (/^(thanks|thank\s+you)$/.test(form)) return "thanks";
   if (/^(bye|goodbye)$/.test(form)) return "bye";
-  if (/^(how\s+are\s+you|hows\s+it\s+going)$/.test(form)) {
+  if (/^(how\s+are\s+you|hows\s+it\s+going|whats\s+up|sup)$/.test(form)) {
     return "how-are-you";
   }
   return "hello";
 }
 
-function buildGreetingReply(normalized: string): string {
+function buildGreetingReply(
+  normalized: string,
+  lastAssistantReply?: string,
+): string {
   const subtype = greetingSubtype(normalized);
   switch (subtype) {
     case "thanks":
-      return pickRandom(CANNED_GREETING_THANKS);
+      return pickRandom(CANNED_GREETING_THANKS, lastAssistantReply);
     case "bye":
-      return pickRandom(CANNED_GREETING_BYE);
+      return pickRandom(CANNED_GREETING_BYE, lastAssistantReply);
     case "how-are-you":
-      return pickRandom(CANNED_GREETING_HOW_ARE_YOU);
+      return pickRandom(CANNED_GREETING_HOW_ARE_YOU, lastAssistantReply);
     default:
-      return pickRandom(CANNED_GREETING_HELLO);
+      return pickRandom(CANNED_GREETING_HELLO, lastAssistantReply);
   }
 }
 
@@ -220,12 +228,15 @@ export function routeMessage(messages: RouteMessage[]): RouteDecision {
   }
 
   const normalized = normalizeUserMessage(lastUser.content);
+  const lastAssistantReply = [...messages]
+    .reverse()
+    .find((m) => m.role === "assistant")?.content;
 
   if (INJECTION_PATTERNS.some((pattern) => pattern.test(normalized))) {
     return {
       kind: "canned",
       intent: "injection",
-      reply: pickRandom(CANNED_INJECTION_REPLIES),
+      reply: pickRandom(CANNED_INJECTION_REPLIES, lastAssistantReply),
     };
   }
 
@@ -241,7 +252,7 @@ export function routeMessage(messages: RouteMessage[]): RouteDecision {
     return {
       kind: "canned",
       intent: "greeting",
-      reply: buildGreetingReply(normalized),
+      reply: buildGreetingReply(normalized, lastAssistantReply),
     };
   }
 
