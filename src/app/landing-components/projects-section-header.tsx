@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -34,6 +35,7 @@ export default function ProjectsSectionHeader() {
   const metaRef = useRef<HTMLDivElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
   const buttonRef = useRef<HTMLDivElement>(null);
+  const peekRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -62,6 +64,9 @@ export default function ProjectsSectionHeader() {
         if (buttonRef.current) {
           gsap.set(buttonRef.current, { opacity: 1, y: 0 });
         }
+        if (peekRef.current) {
+          gsap.set(peekRef.current, { opacity: 1, y: 0 });
+        }
         return;
       }
 
@@ -74,13 +79,16 @@ export default function ProjectsSectionHeader() {
       if (buttonRef.current) {
         gsap.set(buttonRef.current, { opacity: 0, y: 20 });
       }
+      if (peekRef.current) {
+        gsap.set(peekRef.current, { opacity: 0, y: 38 });
+      }
 
       const tl = gsap.timeline({
         paused: true,
         scrollTrigger: {
           trigger: root,
           start: PROJECTS_HEADER_SCROLL_START,
-          toggleActions: "play none none reset",
+          toggleActions: "play none none reverse",
         },
         defaults: { ease: "power3.out" },
       });
@@ -124,6 +132,15 @@ export default function ProjectsSectionHeader() {
           buttonRef.current,
           { opacity: 0, y: 20 },
           { opacity: 1, y: 0, duration: PROJECTS_ANIM_BUTTON_DURATION },
+          ">",
+        );
+      }
+
+      if (peekRef.current) {
+        tl.fromTo(
+          peekRef.current,
+          { opacity: 0, y: 38 },
+          { opacity: 1, y: 0, duration: 1.2, ease: "circ.out" },
           ">",
         );
       }
@@ -180,12 +197,27 @@ export default function ProjectsSectionHeader() {
           ))}
         </h2>
 
-        <div ref={buttonRef} className="shrink-0 opacity-0">
+        <div ref={buttonRef} className="relative shrink-0 opacity-0">
+          <div
+            className="pointer-events-none absolute bottom-[calc(100%-4px)] left-1/2 -translate-x-1/4"
+            aria-hidden
+          >
+            <div ref={peekRef} className="opacity-0">
+              <Image
+                src="/media/showcase-chess-peek.png"
+                alt=""
+                width={420}
+                height={380}
+                className="h-[5.5rem] w-auto object-contain object-bottom sm:h-28 md:h-36 lg:h-40"
+              />
+            </div>
+          </div>
+
           <button
             type="button"
             suppressHydrationWarning
             onClick={() => router.push("/MyProjects")}
-            className="group block cursor-pointer duration-200 hover:drop-shadow-[0_0_18px_rgb(220_38_38_/0.65)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-200"
+            className="group relative z-10 block cursor-pointer duration-200 hover:drop-shadow-[0_0_18px_rgb(220_38_38_/0.65)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-200"
           >
             <SlantFace
               side="right"

@@ -7,7 +7,6 @@ import {
   type RetrievalChatMessage,
 } from "@/server/chat/build-system-prompt";
 import {
-  BROOT_UNAVAILABLE_MESSAGE,
   generateWithFallback,
   resolvePrimaryGeminiModel,
 } from "@/server/chat/gemini-generate";
@@ -25,7 +24,7 @@ import { retrieveWithExpansion } from "@/server/knowledge/knowledge-retrieval";
 const MAX_MESSAGES = 12;
 const MAX_CONTENT_LENGTH = 2000;
 const MAX_BODY_BYTES = 128 * 1024;
-const REQUEST_TIMEOUT_MS = 20_000;
+const REQUEST_TIMEOUT_MS = 25_000;
 
 function declaredBodyTooLarge(request: Request): boolean {
   const header = request.headers.get("content-length");
@@ -128,6 +127,178 @@ function replyFromGemini(payload: GeminiResponse): string | null {
   return text.length > 0 ? text : null;
 }
 
+const SUGGESTIONS_BLOCK_RE =
+  /\[\[SUGGESTIONS\]\]([\s\S]*?)(?:\[\[\/?SUGGESTIONS?\]\]|$)/i;
+
+const FIT_CHECK_BLOCK_RE =
+  /\[\[FIT_CHECK\]\]([\s\S]*?)(?:\[\[\/?FIT_CHECK\]\]|(?=\[\[SUGGESTIONS\]\])|$)/i;
+
+const PROJECTS_BLOCK_RE =
+  /\[\[PROJECTS\]\]([\s\S]*?)(?:\[\[\/?PROJECTS?\]\]|(?=\[\[SUGGESTIONS\]\])|$)/i;
+
+function stripCodeFences(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+}
+
+function extractJsonSlice(raw: string, openChar: "{" | "[", closeChar: "}" | "]"): string {
+  const cleaned = stripCodeFences(raw);
+  const start = cleaned.indexOf(openChar);
+  const end = cleaned.lastIndexOf(closeChar);
+  if (start !== -1 && end > start) {
+    return cleaned.slice(start, end + 1);
+  }
+  return cleaned;
+}
+
+export type FitCheckItem = {
+  requirement: string;
+  status: "match" | "pitch";
+  note: string;
+};
+
+export type ProjectCardData = {
+  icon: string;
+  name: string;
+  description: string;
+  tags: string[];
+};
+
+export type ProjectOverviewPayload = {
+  intro: string;
+  projects: ProjectCardData[];
+};
+
+function extractProjectOverview(rawReply: string): {
+  reply: string;
+  projectOverview: ProjectOverviewPayload | null;
+} {
+  const match = rawReply.match(PROJECTS_BLOCK_RE);
+  if (!match) {
+    return { reply: rawReply.trim(), projectOverview: null };
+  }
+
+  const stripped = rawReply.replace(PROJECTS_BLOCK_RE, "").trim();
+  const safeFallback =
+    stripped ||
+    "Arjit has built several full-stack and frontend projects—ask me about Broot-Chess, Broot-Portfolio, or Broot-Todo!";
+
+  try {
+    const jsonText = extractJsonSlice(match[1], "{", "}");
+    const parsed: unknown = JSON.parse(jsonText);
+    if (!isRecord(parsed) || !Array.isArray(parsed.projects)) {
+      return { reply: safeFallback, projectOverview: null };
+    }
+
+    const projects: ProjectCardData[] = parsed.projects
+      .filter((item): item is Record<string, unknown> => isRecord(item))
+      .map((item) => ({
+        icon: typeof item.icon === "string" && item.icon.trim() ? item.icon.trim() : "📁",
+        name: typeof item.name === "string" ? item.name.trim() : "",
+        description:
+          typeof item.description === "string" ? item.description.trim() : "",
+        tags: Array.isArray(item.tags)
+          ? item.tags
+              .filter((t): t is string => typeof t === "string")
+              .map((t) => t.trim())
+              .filter((t) => t.length > 0)
+              .slice(0, 4)
+          : [],
+      }))
+      .filter((p) => p.name.length > 0 && p.description.length > 0);
+
+    if (projects.length === 0) {
+      return { reply: safeFallback, projectOverview: null };
+    }
+
+    const intro =
+      typeof parsed.intro === "string" && parsed.intro.trim().length > 0
+        ? parsed.intro.trim()
+        : `Arjit has built ${projects.length} projects 🚀`;
+
+    if (process.env.NODE_ENV !== "production") {
+      for (const project of projects) {
+        const words = project.description.split(/\s+/).filter(Boolean).length;
+        if (words < 10 || words > 15) {
+          console.warn(`${GEMINI_LOG_PREFIX} project_description_word_count`, {
+            project: project.name,
+            words,
+          });
+        }
+      }
+    }
+
+    return {
+      reply: stripped || intro,
+      projectOverview: { intro, projects },
+    };
+  } catch (error) {
+    console.warn(`${GEMINI_LOG_PREFIX} project_overview_parse_failed`, {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    return { reply: safeFallback, projectOverview: null };
+  }
+}
+
+function extractFitCheck(rawReply: string): {
+  reply: string;
+  fitCheck: FitCheckItem[];
+} {
+  const match = rawReply.match(FIT_CHECK_BLOCK_RE);
+  if (!match) {
+    return { reply: rawReply.trim(), fitCheck: [] };
+  }
+
+  const reply = rawReply.replace(FIT_CHECK_BLOCK_RE, "").trim();
+  try {
+    const parsed: unknown = JSON.parse(extractJsonSlice(match[1], "[", "]"));
+    if (!Array.isArray(parsed)) {
+      return { reply, fitCheck: [] };
+    }
+
+    const fitCheck: FitCheckItem[] = parsed
+      .filter(
+        (item): item is Record<string, unknown> =>
+          typeof item === "object" && item !== null,
+      )
+      .map((item) => ({
+        requirement:
+          typeof item.requirement === "string" ? item.requirement.trim() : "",
+        status: (item.status === "match" ? "match" : "pitch") as
+          | "match"
+          | "pitch",
+        note: typeof item.note === "string" ? item.note.trim() : "",
+      }))
+      .filter((item) => item.requirement.length > 0 && item.note.length > 0);
+
+    return { reply, fitCheck };
+  } catch {
+    return { reply, fitCheck: [] };
+  }
+}
+
+function extractSuggestions(rawReply: string): {
+  reply: string;
+  suggestions: string[];
+} {
+  const match = rawReply.match(SUGGESTIONS_BLOCK_RE);
+  if (!match) {
+    return { reply: rawReply.trim(), suggestions: [] };
+  }
+
+  const reply = rawReply.replace(SUGGESTIONS_BLOCK_RE, "").trim();
+  const suggestions = match[1]
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .filter((line) => line.length > 0 && line.length <= 100)
+    .slice(0, 3);
+
+  return { reply, suggestions };
+}
+
 const GEMINI_LOG_PREFIX = "[api/chat]";
 
 function sanitizeProviderBody(body: string): string {
@@ -193,9 +364,38 @@ async function resolveSystemInstruction(
 }
 
 export async function POST(request: Request) {
+  if (process.env.NODE_ENV !== "production") {
+    const { searchParams } = new URL(request.url);
+    const simulated = searchParams.get("simulateError");
+    if (simulated === "server") {
+      return NextResponse.json(
+        { error: "Simulated upstream server error.", code: "UPSTREAM_ERROR" },
+        { status: 502 },
+      );
+    }
+    if (simulated === "rate_limit") {
+      return NextResponse.json(
+        { error: "Simulated rate limit.", code: "RATE_LIMIT" },
+        { status: 429, headers: { "Retry-After": "5" } },
+      );
+    }
+    if (simulated === "timeout") {
+      return NextResponse.json(
+        { error: "Simulated upstream timeout.", code: "UPSTREAM_TIMEOUT" },
+        { status: 504 },
+      );
+    }
+    if (simulated === "empty") {
+      return NextResponse.json(
+        { error: "Simulated empty model reply.", code: "EMPTY_REPLY" },
+        { status: 502 },
+      );
+    }
+  }
+
   if (declaredBodyTooLarge(request)) {
     return NextResponse.json(
-      { error: "Request body is too large." },
+      { error: "Request body is too large.", code: "PAYLOAD_TOO_LARGE" },
       { status: 413 },
     );
   }
@@ -206,7 +406,7 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Request body must be valid JSON." },
+      { error: "Request body must be valid JSON.", code: "INVALID_JSON" },
       { status: 400 },
     );
   }
@@ -218,7 +418,13 @@ export async function POST(request: Request) {
       messages === `A request can include at most ${MAX_MESSAGES} messages.`
         ? 413
         : 400;
-    return NextResponse.json({ error: messages }, { status });
+    return NextResponse.json(
+      {
+        error: messages,
+        code: status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST",
+      },
+      { status },
+    );
   }
 
   const lastUserMessage = [...messages]
@@ -256,7 +462,7 @@ export async function POST(request: Request) {
       }
 
       return NextResponse.json(
-        { error: errorMessage },
+        { error: errorMessage, code: "RATE_LIMIT" },
         {
           status: 429,
           headers: {
@@ -277,8 +483,9 @@ export async function POST(request: Request) {
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
+    console.error(`${GEMINI_LOG_PREFIX} missing_api_key`);
     return NextResponse.json(
-      { error: "Chat is not configured." },
+      { error: "Chat service is not configured.", code: "CONFIG_ERROR" },
       { status: 500 },
     );
   }
@@ -309,8 +516,7 @@ export async function POST(request: Request) {
       parts: [{ text: message.content }],
     })),
     generationConfig: {
-      temperature: 0.3,
-      maxOutputTokens: 1024,
+      maxOutputTokens: 2048,
     },
   };
 
@@ -328,7 +534,7 @@ export async function POST(request: Request) {
         latencyMs: generation.latencyMs,
       });
       return NextResponse.json(
-        { error: BROOT_UNAVAILABLE_MESSAGE },
+        { error: "Upstream model unavailable.", code: "UPSTREAM_UNAVAILABLE" },
         { status: 503 },
       );
     }
@@ -348,6 +554,10 @@ export async function POST(request: Request) {
     try {
       payload = (await response.json()) as GeminiResponse;
     } catch (error) {
+      console.error(`${GEMINI_LOG_PREFIX} upstream_parse_error`, {
+        status: response.status,
+        error,
+      });
       logGeminiFailure("parse", {
         status: response.status,
         errorName: error instanceof Error ? error.name : "unknown",
@@ -355,13 +565,31 @@ export async function POST(request: Request) {
           error instanceof Error ? error.message.slice(0, 200) : "unknown",
       });
       return NextResponse.json(
-        { error: "The assistant is unavailable right now." },
+        { error: "Failed to parse upstream response.", code: "UPSTREAM_PARSE" },
         { status: 502 },
       );
     }
 
     const finishReason = payload.candidates?.[0]?.finishReason;
-    const reply = replyFromGemini(payload);
+    const rawReply = replyFromGemini(payload);
+
+    if (!rawReply) {
+      logGeminiFailure("empty_reply", {
+        status: response.status,
+        candidateCount: payload.candidates?.length ?? 0,
+        finishReason,
+      });
+      return NextResponse.json(
+        { error: "Empty or blocked upstream response.", code: "EMPTY_REPLY" },
+        { status: 502 },
+      );
+    }
+
+    const { reply: withoutSuggestions, suggestions } =
+      extractSuggestions(rawReply);
+    const { reply: withoutFitCheck, fitCheck } =
+      extractFitCheck(withoutSuggestions);
+    const { reply, projectOverview } = extractProjectOverview(withoutFitCheck);
 
     if (!reply) {
       logGeminiFailure("empty_reply", {
@@ -370,7 +598,7 @@ export async function POST(request: Request) {
         finishReason,
       });
       return NextResponse.json(
-        { error: "The assistant did not return a reply." },
+        { error: "Empty or blocked upstream response.", code: "EMPTY_REPLY" },
         { status: 502 },
       );
     }
@@ -388,17 +616,29 @@ export async function POST(request: Request) {
       finishReason,
     });
 
-    return NextResponse.json({ reply });
+    return NextResponse.json({
+      reply,
+      suggestions,
+      fitCheck,
+      projectOverview,
+    });
   } catch (error) {
     const kind = geminiFailureKindFromError(error);
+    console.error(`${GEMINI_LOG_PREFIX} upstream_exception`, { kind, error });
     logGeminiFailure(kind, {
       errorName: error instanceof Error ? error.name : "unknown",
       errorMessage:
         error instanceof Error ? error.message.slice(0, 200) : "unknown",
     });
     return NextResponse.json(
-      { error: BROOT_UNAVAILABLE_MESSAGE },
-      { status: 503 },
+      {
+        error:
+          kind === "timeout"
+            ? "Upstream request timed out."
+            : "Upstream request failed.",
+        code: kind === "timeout" ? "UPSTREAM_TIMEOUT" : "UPSTREAM_ERROR",
+      },
+      { status: kind === "timeout" ? 504 : 503 },
     );
   }
 }
