@@ -226,7 +226,7 @@ export function ExperienceShowcaseList() {
           <div className="relative min-h-[260px] overflow-hidden bg-zinc-950 sm:min-h-[340px] lg:min-h-full">
             <div
               data-exp-hero-img
-              className="h-full w-full will-change-transform"
+              className="relative h-full w-full will-change-transform"
             >
               <Image
                 src={item.heroSrc}

@@ -355,6 +355,7 @@ export default function ContactMe() {
                 placeholder="Your full name"
                 autoComplete="name"
                 required
+                suppressHydrationWarning
                 className={inputClass}
               />
             </div>
@@ -370,6 +371,7 @@ export default function ContactMe() {
                 placeholder="Your email address"
                 autoComplete="email"
                 required
+                suppressHydrationWarning
                 className={inputClass}
               />
             </div>
@@ -415,6 +417,7 @@ export default function ContactMe() {
                 <button
                   ref={buttonRef}
                   type="submit"
+                  suppressHydrationWarning
                   className="group relative z-10 block cursor-pointer transition-all duration-300 hover:drop-shadow-[0_0_16px_rgb(153_27_27_/_0.45)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-200"
                 >
                   <SlantFace

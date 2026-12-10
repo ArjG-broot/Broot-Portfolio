@@ -174,6 +174,44 @@ export async function retrieveKnowledgeChunks(
   return mapMatchKnowledgeChunkRows(data);
 }
 
+export async function retrieveKnowledgeChunksFromEmbedding(
+  queryEmbedding: number[],
+  options: RetrieveKnowledgeOptions = {},
+): Promise<RetrievedKnowledgeChunk[]> {
+  if (typeof window !== "undefined") {
+    throw new KnowledgeRetrievalError(
+      "Knowledge retrieval can only run on the server.",
+    );
+  }
+
+  if (!Array.isArray(queryEmbedding) || queryEmbedding.length === 0) {
+    throw new KnowledgeRetrievalError("Query embedding must not be empty.");
+  }
+
+  const limit = resolveRetrievalLimit(options.limit);
+  const sourceId = options.sourceId?.trim() || null;
+  const chunkType = options.chunkType ?? null;
+  const similarityThreshold =
+    options.similarityThreshold ?? DEFAULT_SIMILARITY_THRESHOLD;
+
+  const supabase = getSupabaseKnowledgeClient();
+  const { data, error } = await supabase.rpc("match_knowledge_chunks", {
+    query_embedding: queryEmbedding,
+    match_count: limit,
+    filter_source_id: sourceId,
+    filter_chunk_type: chunkType,
+    match_threshold: similarityThreshold,
+  });
+
+  if (error) {
+    throw new KnowledgeRetrievalError(
+      `Knowledge retrieval failed: ${error.code ?? "unknown"} — ${error.message}`,
+    );
+  }
+
+  return mapMatchKnowledgeChunkRows(data);
+}
+
 export const EXPANSION_GROUP_MIN_SIMILARITY = 0.6;
 export const EXPANSION_MAX_DISTINCT_GROUPS = 2;
 export const EXPANSION_MAX_CONTEXT_CHARS = 12_000;
@@ -196,6 +234,7 @@ export type ExpansionGroup =
 type GroupedChunkRow = {
   id: string;
   document_id: string;
+  chunk_index?: number;
   section: string | null;
   chunk_type: string | null;
   project_name: string | null;
@@ -222,6 +261,54 @@ export function sortRowsByDocumentIndex<T extends { document_id: string }>(
 ): T[] {
   return [...rows].sort((left, right) =>
     compareDocumentOrder(left.document_id, right.document_id),
+  );
+}
+
+export function sortRowsByDocumentAndChunkIndex<
+  T extends { document_id: string; chunk_index?: number },
+>(rows: T[]): T[] {
+  return [...rows].sort((left, right) => {
+    const byDocument = compareDocumentOrder(left.document_id, right.document_id);
+    if (byDocument !== 0) return byDocument;
+    return (left.chunk_index ?? 0) - (right.chunk_index ?? 0);
+  });
+}
+
+export type FetchAllPortfolioKnowledgeChunksOptions = {
+  sourceId?: string;
+  supabase?: SupabaseClient;
+};
+
+/** Load full portfolio knowledge for fit evaluation (no vector query). */
+export async function fetchAllPortfolioKnowledgeChunks(
+  options: FetchAllPortfolioKnowledgeChunksOptions = {},
+): Promise<ExpandedKnowledgeChunk[]> {
+  if (typeof window !== "undefined") {
+    throw new KnowledgeRetrievalError(
+      "Knowledge retrieval can only run on the server.",
+    );
+  }
+
+  const sourceId = options.sourceId?.trim() || DEFAULT_EXPANSION_SOURCE_ID;
+  const supabase = options.supabase ?? getSupabaseKnowledgeClient();
+
+  const { data, error } = await supabase
+    .from("knowledge_chunks")
+    .select(
+      "id, document_id, chunk_index, section, chunk_type, project_name, content",
+    )
+    .eq("source_id", sourceId);
+
+  if (error) {
+    throw new KnowledgeRetrievalError(
+      `Knowledge fetch failed: ${error.code ?? "unknown"} — ${error.message}`,
+    );
+  }
+
+  const rows = sortRowsByDocumentAndChunkIndex((data ?? []) as GroupedChunkRow[]);
+
+  return rows.map((row) =>
+    rowToExpandedChunk(row, { expanded: false, similarity: null }),
   );
 }
 
@@ -397,17 +484,11 @@ export async function fetchChunksByGroup(
   );
 }
 
-export async function retrieveWithExpansion(
-  question: string,
-  options: RetrieveKnowledgeOptions = {},
+export async function expandVectorResults(
+  vectorResults: RetrievedKnowledgeChunk[],
+  sourceId: string,
+  supabaseClient?: SupabaseClient,
 ): Promise<ExpandedKnowledgeChunk[]> {
-  const sourceId = options.sourceId?.trim() || DEFAULT_EXPANSION_SOURCE_ID;
-
-  const vectorResults = await retrieveKnowledgeChunks(question, {
-    ...options,
-    sourceId,
-  });
-
   if (vectorResults.length === 0) {
     return [];
   }
@@ -421,7 +502,7 @@ export async function retrieveWithExpansion(
     return vectorResults.map(vectorResultToExpanded);
   }
 
-  const supabase = getSupabaseKnowledgeClient();
+  const supabase = supabaseClient ?? getSupabaseKnowledgeClient();
   const expandedGroupChunks: ExpandedKnowledgeChunk[] = [];
 
   for (const group of groups) {
@@ -431,6 +512,37 @@ export async function retrieveWithExpansion(
 
   const merged = mergeExpansionResults(vectorResults, expandedGroupChunks);
   return capExpansionContext(merged);
+}
+
+export async function retrieveWithExpansionFromEmbedding(
+  queryEmbedding: number[],
+  options: RetrieveKnowledgeOptions = {},
+): Promise<ExpandedKnowledgeChunk[]> {
+  const sourceId = options.sourceId?.trim() || DEFAULT_EXPANSION_SOURCE_ID;
+
+  const vectorResults = await retrieveKnowledgeChunksFromEmbedding(
+    queryEmbedding,
+    {
+      ...options,
+      sourceId,
+    },
+  );
+
+  return expandVectorResults(vectorResults, sourceId);
+}
+
+export async function retrieveWithExpansion(
+  question: string,
+  options: RetrieveKnowledgeOptions = {},
+): Promise<ExpandedKnowledgeChunk[]> {
+  const sourceId = options.sourceId?.trim() || DEFAULT_EXPANSION_SOURCE_ID;
+
+  const vectorResults = await retrieveKnowledgeChunks(question, {
+    ...options,
+    sourceId,
+  });
+
+  return expandVectorResults(vectorResults, sourceId);
 }
 
 export function totalExpandedContextLength(
@@ -444,4 +556,27 @@ export function totalExpandedContextLength(
       return `[${section}]\n${chunk.content}`;
     })
     .join("\n\n").length;
+}
+
+/** Dev logging only — metadata and sizes, never full chunk text. */
+export function summarizeChunksForLog(
+  chunks: ExpandedKnowledgeChunk[],
+): Array<{
+  id: string;
+  section: string | null;
+  similarity: number | null;
+  expanded: boolean;
+  projectName: string | null;
+  chunkType: KnowledgeChunkType | null;
+  chars: number;
+}> {
+  return chunks.map((chunk) => ({
+    id: chunk.id,
+    section: chunk.section,
+    similarity: chunk.similarity,
+    expanded: chunk.expanded,
+    projectName: chunk.projectName,
+    chunkType: chunk.chunkType,
+    chars: chunk.content.length,
+  }));
 }

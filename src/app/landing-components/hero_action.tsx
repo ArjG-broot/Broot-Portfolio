@@ -197,6 +197,7 @@ export default function Buttons() {
       <div ref={addToRefs} className="hero-cta relative z-30">
         <button
           type="button"
+          suppressHydrationWarning
           onClick={() =>
             window.open("/Resume", "_blank", "noopener,noreferrer")
           }

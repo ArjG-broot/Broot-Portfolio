@@ -371,6 +371,7 @@ export default function ProjectShowcase({
           data-showcase-left
           role="button"
           tabIndex={0}
+          suppressHydrationWarning
           onClick={navigateDetails}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -427,6 +428,7 @@ export default function ProjectShowcase({
               data-showcase-hit
               role="button"
               tabIndex={0}
+              suppressHydrationWarning
               onClick={navigateDetails}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -535,6 +537,7 @@ export default function ProjectShowcase({
           data-showcase-right
           role="button"
           tabIndex={0}
+          suppressHydrationWarning
           onClick={navigateDetails}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {

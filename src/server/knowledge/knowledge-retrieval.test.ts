@@ -8,6 +8,8 @@ import {
   mergeExpansionResults,
   selectExpansionGroups,
   sortRowsByDocumentIndex,
+  sortRowsByDocumentAndChunkIndex,
+  fetchAllPortfolioKnowledgeChunks,
   type RetrievedKnowledgeChunk,
   KnowledgeRetrievalError,
   mapMatchKnowledgeChunkRow,
@@ -173,5 +175,82 @@ test("capExpansionContext drops non-group tail chunks before cutting groups", ()
   assert.equal(
     capped.filter((chunk) => !chunk.expanded).length,
     0,
+  );
+});
+
+test("sortRowsByDocumentAndChunkIndex orders chunk_index within a document", () => {
+  const sorted = sortRowsByDocumentAndChunkIndex([
+    { document_id: "portfolio_knowledge:doc:1", chunk_index: 2, id: "c" },
+    { document_id: "portfolio_knowledge:doc:1", chunk_index: 0, id: "a" },
+    { document_id: "portfolio_knowledge:doc:2", chunk_index: 0, id: "d" },
+    { document_id: "portfolio_knowledge:doc:1", chunk_index: 1, id: "b" },
+  ]);
+
+  assert.deepEqual(
+    sorted.map((row) => row.id),
+    ["a", "b", "c", "d"],
+  );
+});
+
+test("fetchAllPortfolioKnowledgeChunks returns ordered chunks without embeddings", async () => {
+  const supabase = {
+    from: () => ({
+      select: () => ({
+        eq: async () => ({
+          data: [
+            {
+              id: "chunk-2",
+              document_id: "portfolio_knowledge:doc:1",
+              chunk_index: 1,
+              section: "Projects",
+              chunk_type: "project",
+              project_name: "Demo",
+              content: "Second",
+            },
+            {
+              id: "chunk-1",
+              document_id: "portfolio_knowledge:doc:1",
+              chunk_index: 0,
+              section: "Overview",
+              chunk_type: "overview",
+              project_name: null,
+              content: "First",
+            },
+          ],
+          error: null,
+        }),
+      }),
+    }),
+  };
+
+  const chunks = await fetchAllPortfolioKnowledgeChunks({
+    sourceId: "portfolio_knowledge",
+    supabase: supabase as never,
+  });
+
+  assert.equal(chunks.length, 2);
+  assert.equal(chunks[0]?.id, "chunk-1");
+  assert.equal(chunks[1]?.id, "chunk-2");
+  assert.equal(chunks[0]?.similarity, null);
+});
+
+test("fetchAllPortfolioKnowledgeChunks surfaces database errors", async () => {
+  const supabase = {
+    from: () => ({
+      select: () => ({
+        eq: async () => ({
+          data: null,
+          error: { code: "500", message: "db down" },
+        }),
+      }),
+    }),
+  };
+
+  await assert.rejects(
+    () =>
+      fetchAllPortfolioKnowledgeChunks({
+        supabase: supabase as never,
+      }),
+    KnowledgeRetrievalError,
   );
 });
