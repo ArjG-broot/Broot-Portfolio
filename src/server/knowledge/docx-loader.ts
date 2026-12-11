@@ -1,9 +1,10 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
-import mammoth from "mammoth";
 import type { KnowledgeDocument } from "./document";
+import { extractDocxTextFromBuffer } from "./extract-document-text";
 import { documentsFromMarkdown } from "./markdown-sections";
 import { logIngestedDocuments } from "./format-ingested";
+import { readFile } from "node:fs/promises";
 
 export class KnowledgeLoadError extends Error {
   constructor(message: string) {
@@ -32,23 +33,16 @@ export async function loadDocx(
     throw new KnowledgeLoadError("DOCX file was not found.");
   }
 
-  let extracted: Awaited<ReturnType<typeof mammoth.convertToMarkdown>>;
-
+  let markdown: string;
   try {
-    extracted = await mammoth.convertToMarkdown({ path: resolved });
+    const buffer = await readFile(resolved);
+    markdown = await extractDocxTextFromBuffer(buffer);
   } catch {
     throw new KnowledgeLoadError("DOCX text could not be extracted.");
   }
 
-  const extractionError = extracted.messages.find(
-    (message) => message.type === "error",
-  );
-  if (extractionError) {
-    throw new KnowledgeLoadError("DOCX text could not be extracted.");
-  }
-
   const sourceId = path.basename(resolved, path.extname(resolved));
-  const documents = documentsFromMarkdown(extracted.value, sourceId);
+  const documents = documentsFromMarkdown(markdown, sourceId);
 
   if (documents.length === 0) {
     throw new KnowledgeLoadError("DOCX extraction produced no text.");

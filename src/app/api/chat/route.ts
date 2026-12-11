@@ -6,10 +6,7 @@ import {
   formatRetrievedContextBlock,
   type RetrievalChatMessage,
 } from "@/server/chat/build-system-prompt";
-import {
-  generateWithFallback,
-  resolvePrimaryGeminiModel,
-} from "@/server/chat/gemini-generate";
+import { generateWithFallback } from "@/server/chat/gemini-generate";
 import {
   normalizeUserMessage,
   routeMessage,
@@ -19,7 +16,11 @@ import {
   rateLimitUserMessage,
   shouldRateLimitChatRequest,
 } from "@/server/chat/rate-limit";
-import { retrieveWithExpansion } from "@/server/knowledge/knowledge-retrieval";
+import {
+  retrieveWithExpansion,
+  summarizeChunksForLog,
+  totalExpandedContextLength,
+} from "@/server/knowledge/knowledge-retrieval";
 
 const MAX_MESSAGES = 12;
 const MAX_CONTENT_LENGTH = 2000;
@@ -144,7 +145,11 @@ function stripCodeFences(raw: string): string {
     .trim();
 }
 
-function extractJsonSlice(raw: string, openChar: "{" | "[", closeChar: "}" | "]"): string {
+function extractJsonSlice(
+  raw: string,
+  openChar: "{" | "[",
+  closeChar: "}" | "]",
+): string {
   const cleaned = stripCodeFences(raw);
   const start = cleaned.indexOf(openChar);
   const end = cleaned.lastIndexOf(closeChar);
@@ -165,6 +170,26 @@ export type ProjectCardData = {
   name: string;
   description: string;
   tags: string[];
+  detailsUrl?: string;
+  liveUrl?: string;
+};
+
+const KNOWN_PROJECT_LINKS: Record<
+  string,
+  { detailsUrl: string; liveUrl?: string }
+> = {
+  "broot-chess": {
+    detailsUrl: "/project/Broot-Chess",
+    liveUrl: "https://chess.arjbroot.com/",
+  },
+  "broot-portfolio": {
+    detailsUrl: "/project/Broot-Portfolio",
+    liveUrl: "https://arjbroot.com/",
+  },
+  "broot-todo": {
+    detailsUrl: "/project/Broot-Todo",
+    liveUrl: "https://todo.arjbroot.com/",
+  },
 };
 
 export type ProjectOverviewPayload = {
@@ -195,19 +220,39 @@ function extractProjectOverview(rawReply: string): {
 
     const projects: ProjectCardData[] = parsed.projects
       .filter((item): item is Record<string, unknown> => isRecord(item))
-      .map((item) => ({
-        icon: typeof item.icon === "string" && item.icon.trim() ? item.icon.trim() : "📁",
-        name: typeof item.name === "string" ? item.name.trim() : "",
-        description:
-          typeof item.description === "string" ? item.description.trim() : "",
-        tags: Array.isArray(item.tags)
-          ? item.tags
-              .filter((t): t is string => typeof t === "string")
-              .map((t) => t.trim())
-              .filter((t) => t.length > 0)
-              .slice(0, 4)
-          : [],
-      }))
+      .map((item) => {
+        const name = typeof item.name === "string" ? item.name.trim() : "";
+        const known = KNOWN_PROJECT_LINKS[name.toLowerCase()];
+        const rawDetails =
+          typeof item.detailsUrl === "string" ? item.detailsUrl.trim() : "";
+        const rawLive =
+          typeof item.liveUrl === "string" ? item.liveUrl.trim() : "";
+        const detailsUrl = rawDetails.startsWith("/")
+          ? rawDetails
+          : known?.detailsUrl;
+        const liveUrl = /^https?:\/\//i.test(rawLive)
+          ? rawLive
+          : known?.liveUrl;
+
+        return {
+          icon:
+            typeof item.icon === "string" && item.icon.trim()
+              ? item.icon.trim()
+              : "📁",
+          name,
+          description:
+            typeof item.description === "string" ? item.description.trim() : "",
+          tags: Array.isArray(item.tags)
+            ? item.tags
+                .filter((t): t is string => typeof t === "string")
+                .map((t) => t.trim())
+                .filter((t) => t.length > 0)
+                .slice(0, 4)
+            : [],
+          ...(detailsUrl ? { detailsUrl } : {}),
+          ...(liveUrl ? { liveUrl } : {}),
+        };
+      })
       .filter((p) => p.name.length > 0 && p.description.length > 0);
 
     if (projects.length === 0) {
@@ -339,16 +384,10 @@ async function resolveSystemInstruction(
     }
 
     if (process.env.NODE_ENV !== "production") {
-      const contextBlock = formatRetrievedContextBlock(chunks);
-      console.info(`${GEMINI_LOG_PREFIX} retrieval_context`, {
-        sections: chunks.map((chunk) => ({
-          section: chunk.section,
-          similarity: chunk.similarity,
-          expanded: chunk.expanded,
-          projectName: chunk.projectName,
-          chunkType: chunk.chunkType,
-        })),
-        totalContextChars: contextBlock.length,
+      console.info(`${GEMINI_LOG_PREFIX} retrieval`, {
+        chunkCount: chunks.length,
+        totalContextChars: totalExpandedContextLength(chunks),
+        chunks: summarizeChunksForLog(chunks),
       });
     }
 
@@ -361,6 +400,30 @@ async function resolveSystemInstruction(
     });
     return buildStaticPortfolioInstruction();
   }
+}
+
+function formatFitContextBlock(body: unknown): string {
+  if (!isRecord(body) || !isRecord(body.fitContext)) return "";
+  const { evaluation, extraction } = body.fitContext;
+  if (!isRecord(evaluation)) return "";
+
+  const payload = {
+    ...(isRecord(extraction)
+      ? {
+          job: extraction.job,
+          requirements: extraction.requirements,
+        }
+      : {}),
+    evaluation,
+  };
+
+  return [
+    "",
+    "Evaluated Role Fit Context (reference data for the recruiter's follow-up questions):",
+    "<evaluated_jd_context>",
+    JSON.stringify(payload),
+    "</evaluated_jd_context>",
+  ].join("\n");
 }
 
 export async function POST(request: Request) {
@@ -440,7 +503,7 @@ export async function POST(request: Request) {
     console.info(`${GEMINI_LOG_PREFIX} intent_route`, {
       intent: routeDecision.intent,
       kind: routeDecision.kind,
-      normalizedLastMessage,
+      messageChars: normalizedLastMessage.length,
     });
   }
 
@@ -472,12 +535,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (process.env.NODE_ENV !== "production") {
-      console.info(`${GEMINI_LOG_PREFIX} rate_limit_ok`, {
-        reason: rateLimit.reason,
-        remainingCount: rateLimit.remainingCount,
-      });
-    }
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -490,18 +547,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const systemInstruction =
+  const baseSystemInstruction =
     routeDecision.kind === "model_no_retrieval"
       ? buildRagSystemInstruction("")
       : await resolveSystemInstruction(messages);
-
-  const primaryModel = resolvePrimaryGeminiModel();
-
-  console.info(`${GEMINI_LOG_PREFIX} gemini_fetch_start`, {
-    model: primaryModel,
-    messageCount: messages.length,
-    timeoutMs: REQUEST_TIMEOUT_MS,
-  });
+  const fitContextBlock = formatFitContextBlock(body);
+  const systemInstruction = fitContextBlock
+    ? `${baseSystemInstruction}\n${fitContextBlock}`
+    : baseSystemInstruction;
 
   const geminiRequestBody = {
     systemInstruction: {
@@ -540,14 +593,6 @@ export async function POST(request: Request) {
     }
 
     const { response, model, attempts, latencyMs } = generation;
-
-    if (process.env.NODE_ENV !== "production") {
-      console.info(`${GEMINI_LOG_PREFIX} gemini_answered`, {
-        model,
-        attempts,
-        latencyMs,
-      });
-    }
 
     let payload: GeminiResponse;
 
@@ -603,18 +648,16 @@ export async function POST(request: Request) {
       );
     }
 
-    if (finishReason === "MAX_TOKENS") {
-      console.info(`${GEMINI_LOG_PREFIX} gemini_max_tokens`, {
+    if (process.env.NODE_ENV !== "production") {
+      console.info(`${GEMINI_LOG_PREFIX} gemini_ok`, {
+        model,
+        attempts,
+        latencyMs,
         messageCount: messages.length,
+        finishReason,
+        maxTokens: finishReason === "MAX_TOKENS",
       });
     }
-
-    console.info(`${GEMINI_LOG_PREFIX} gemini_fetch_ok`, {
-      status: response.status,
-      model,
-      messageCount: messages.length,
-      finishReason,
-    });
 
     return NextResponse.json({
       reply,
